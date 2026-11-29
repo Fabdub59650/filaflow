@@ -1,5 +1,16 @@
 # Changelog — FilaFlow
 
+## 1.18.0 — novembre 2026 — Liste d'achats
+
+- Nouvelle page **Achats** (menu, avec compteur des lignes à acheter ; touche « a »)
+- Bouton **panier** sur chaque bobine (en haut de la carte, vue liste, menu •••, fiche bobine), y compris archivée : la ligne reprend marque, nom, matière, finition, propriété, couleur, diamètre, format, fournisseur et prix au kilo, et reste lisible après archivage de la bobine
+- **Pas de doublon silencieux** : si le même filament est déjà listé, FilaFlow propose d'augmenter la quantité ; s'il est déjà commandé, de créer une nouvelle ligne
+- La ligne indique les **bobines de ce filament encore en stock**
+- **Ligne manuelle** (seule la désignation est obligatoire), quantité, modification
+- **Commandé** → « En attente de livraison » → **Reçu** retire la ligne ; **Copier la liste** pour une note ou un message
+- Rien n'est ajouté automatiquement ; les alertes existantes sont inchangées
+- Base : nouvelle table `purchase_items` (créée par `patch.sh`, incluse dans la sauvegarde de la base)
+
 ## 1.17.1 — novembre 2026 — Largeur du contenu
 
 - Le contenu est **limité à 1600 px et centré** sur les grands écrans, comme dans PrepFlow et ModelFlow (l'en-tête et la barre d'état restent pleine largeur). Aucun changement en dessous de 1600 px ni sur mobile.

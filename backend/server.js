@@ -59,6 +59,7 @@ app.use('/api/filaments',     require('./routes/filaments'));
 app.use('/api/weighings',     require('./routes/weighings'));
 app.use('/api/inventory',     require('./routes/inventory'));
 app.use('/api/stats',         require('./routes/stats'));
+app.use('/api/purchases',     require('./routes/purchases'));
 app.use('/api/report',        require('./routes/report'));
 app.use('/api/spool-weights', require('./routes/spool-weights'));
 app.use('/api/settings',      require('./routes/settings'));

@@ -8,6 +8,7 @@ async function renderHistory() {
       '<option value="">🗂 Toutes les entités</option>' +
       '<option value="filament">🧵 Filaments</option>' +
       '<option value="nfc">📡 NFC</option>' +
+      '<option value="achat">🛒 Achats</option>' +
       '<option value="settings">⚙️ Paramètres</option>' +
     '</select>' +
     '<button class="btn btn-sm" onclick="renderHistory()">↺ Actualiser</button>';
@@ -65,6 +66,7 @@ async function renderHistory() {
     filament: '🎨 Filament',
     nfc:      '📡 NFC',
     settings: '⚙️ Paramètres',
+    achat:    '🛒 Achats',
   };
 
   content.innerHTML =

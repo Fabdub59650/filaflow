@@ -40,7 +40,7 @@ const FILAMENT_COLS = [
 function computeColWidths(visCols) {
   const total = visCols.reduce(function(s, col) { return s + col.flex; }, 0);
   return visCols.map(function(col) {
-    return 'calc((100% - 200px) * ' + (col.flex / total) + ')';
+    return 'calc((100% - 240px) * ' + (col.flex / total) + ')';
   });
 }
 
@@ -280,7 +280,8 @@ async function renderFilaments() {
      <button type="button" class="btn hide-sm" onclick="openFilamentForm()">+ Ajouter</button>
      <button type="button" class="btn btn-primary hide-sm" onclick="openWeighingModal()">Pesée</button>`;
   document.getElementById('content').innerHTML = '<div style="color:var(--text3);padding:20px 0">Chargement…</div>';
-  allFilaments = await API.get('/filaments' + (showArchived ? '?archived=1' : ''));
+  const [spools] = await Promise.all([API.get('/filaments' + (showArchived ? '?archived=1' : '')), loadPurchases()]);
+  allFilaments = spools;
   window._allFilaments = allFilaments;
   renderFilamentGrid();
   if (typeof refreshInventoryBadge === 'function') refreshInventoryBadge();
@@ -483,6 +484,7 @@ function filamentMenuHtml(f) {
   return '<div id="fmenu-' + f.id + '" class="drop-menu" style="display:none" onclick="event.stopPropagation()">' +
     '<button type="button" onclick="closeFilamentMenu();openFilamentForm(' + f.id + ')">Modifier</button>' +
     '<button type="button" onclick="closeFilamentMenu();openWeighingHistory(' + f.id + ')">Historique des pesées</button>' +
+    '<button type="button" onclick="closeFilamentMenu();addSpoolToPurchases(' + f.id + ')">À racheter</button>' +
     '<button type="button" onclick="closeFilamentMenu();openNfcScanModal(' + f.id + ')">Puce NFC</button>' +
     '<button type="button" onclick="closeFilamentMenu();openFilamentQR(' + f.id + ')">QR code</button>' +
     (!f.parent_filament_id ? '<button type="button" onclick="closeFilamentMenu();openFilamentForm(null,' + f.id + ')">Bobine partielle</button>' : '') +
@@ -542,13 +544,14 @@ function spoolCardHtml(f) {
     (low ? '<span class="tag tag-low">Stock bas</span>' : '') +
     (f.parent_filament_id ? '<span class="tag">Partielle' + (f.spool_label ? ' · ' + escHtml(f.spool_label) : '') + '</span>' : '') +
     famTag +
+    purchaseTagHtml(f) +
     (f.archived ? '<span class="tag">Archivée</span>' : '') +
     (f.nfc_uid ? '<span class="tag" title="Puce NFC : ' + escHtml(f.nfc_uid) + '">NFC</span>' : '');
   return '<div data-id="' + f.id + '" class="spool-card' + (low ? ' low' : '') + (f.archived ? ' archived' : '') + (f.parent_filament_id ? ' partial' : '') + '"' +
       (inFamily ? ' data-family="' + famId + '" style="--fam:' + escHtml(famColor) + '"' : '') +
       ' tabindex="0" role="button" aria-label="Ouvrir la fiche ' + escHtml(f.name) + '"' +
       ' onclick="openFilamentForm(' + f.id + ')" onkeydown="if(event.key===\'Enter\')openFilamentForm(' + f.id + ')">' +
-    '<div class="spool-top">' + num + '<span class="spool-code">' + code + '</span></div>' +
+    '<div class="spool-top">' + num + '<span class="spool-top-end" onkeydown="if(event.key===\'Enter\')event.stopPropagation()"><span class="spool-code">' + code + '</span>' + purchaseButtonHtml(f) + '</span></div>' +
     (tags ? '<div class="spool-tags">' + tags + '</div>' : '') +
     '<div class="spool-mid">' +
       '<svg class="spool-ring" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">' +
@@ -680,7 +683,7 @@ function renderFilamentGrid() {
       <table style="table-layout:fixed;width:100%">
         <colgroup>
           ${(function(){ const v=getVisibleCols(); const w=computeColWidths(v); return v.map(function(col,i){ return '<col style="width:'+w[i]+'">'; }).join(''); })()}
-          <col style="width:200px">
+          <col style="width:240px">
         </colgroup>
         <thead><tr>
           ${getVisibleCols().map(function(col) {
@@ -753,7 +756,8 @@ function renderFilamentGrid() {
             return `<tr>
               ${tdNom}
               ${visCols.filter(id => id !== 'nom').map(id => tdMap[id] || '').join('')}
-              <td style="width:200px;min-width:200px"><div class="td-actions">
+              <td style="width:240px;min-width:240px"><div class="td-actions">
+                ${purchaseButtonHtml(f)}
                 <button class="btn btn-sm" title="Pesée" onclick="openWeighingModal(${f.id})">Pesée</button>
                 <button class="btn btn-sm" onclick="openFilamentForm(${f.id})">✏</button>
                 <button class="btn btn-sm btn-danger" onclick="deleteFilament(${f.id})">✕</button>
@@ -927,6 +931,7 @@ function openFilamentForm(id = null, defaultParentId = null, sourceData = null) 
     </div>
 
     <div class="modal-footer">
+      ${id ? `<button type="button" class="btn btn-buy-form" onclick="addSpoolToPurchases(${id})">${CART_ICON} À racheter</button>` : ''}
       <button class="btn" onclick="closeModal()">Annuler</button>
       <button class="btn btn-primary" onclick="saveFilament(${id||'null'})">Enregistrer</button>
     </div>`, id ? 'Modifier filament' : (isDuplicate ? 'Nouveau filament (copie de ' + (f.name||'') + ')' : (defaultParentId ? 'Ajouter une bobine partielle' : 'Ajouter un filament')), { wide: true });

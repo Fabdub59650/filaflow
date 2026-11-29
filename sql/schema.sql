@@ -184,3 +184,28 @@ ALTER TABLE `filament_weighings` ADD COLUMN IF NOT EXISTS `flag` varchar(120) DE
   COMMENT 'Pesée suspecte non confirmée (motif) ; exclue des statistiques';
 INSERT IGNORE INTO `settings` (key_name, value) VALUES ('weighing_check_enabled','true');
 INSERT IGNORE INTO `settings` (key_name, value) VALUES ('spool_empty_grams','15');
+
+-- ── v1.18.0 — Liste d'achats de filament ─────────────────────
+CREATE TABLE IF NOT EXISTS `purchase_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `filament_id` int(11) DEFAULT NULL COMMENT 'Bobine d''origine (NULL = ligne manuelle) ; sans clé étrangère, la ligne lui survit',
+  `source_number` varchar(50) DEFAULT NULL,
+  `product_key` varchar(600) DEFAULT NULL COMMENT 'Identifie le même filament entre plusieurs bobines',
+  `label` varchar(150) NOT NULL,
+  `brand` varchar(100) DEFAULT NULL,
+  `material` varchar(50) DEFAULT NULL,
+  `color_name` varchar(50) DEFAULT NULL,
+  `color_hex` varchar(7) DEFAULT NULL,
+  `finish_option` varchar(50) DEFAULT NULL,
+  `special_option` varchar(50) DEFAULT NULL,
+  `diameter` decimal(4,2) DEFAULT NULL,
+  `weight_total` decimal(8,2) DEFAULT NULL,
+  `supplier` varchar(100) DEFAULT NULL,
+  `price` decimal(8,2) DEFAULT NULL COMMENT 'Prix au kilo de la fiche (€/kg)',
+  `note` varchar(255) DEFAULT NULL,
+  `qty` int(11) NOT NULL DEFAULT 1,
+  `status` enum('a_acheter','commande') NOT NULL DEFAULT 'a_acheter',
+  `ordered_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

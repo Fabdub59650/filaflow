@@ -1,5 +1,6 @@
 const TAB_RENDERERS = {
   filaments:    renderFilaments,
+  purchases:    renderPurchases,
   spoolweights: renderSpoolweights,
   settings:     renderSettings,
   history:      renderHistory,
@@ -164,6 +165,7 @@ setInterval(refreshScaleStatus, 60000);
 // ── Raccourcis clavier ─────────────────────────────────────────────────────
 const KB_SHORTCUTS = [
   { key: 'f', tab: 'filaments',    label: 'Filaments' },
+  { key: 'a', tab: 'purchases',    label: 'Achats' },
   { key: 's', tab: 'stats',        label: 'Stats' },
   { key: 'w', tab: 'spoolweights', label: 'Bobines réf.' },
   { key: 'h', tab: 'history',      label: 'Historique' },

@@ -1,5 +1,5 @@
 // ── FilaFlow Service Worker ──────────────────────────────
-const CACHE_NAME    = 'filaflow-v1.17.1';   // cache hors-ligne uniquement
+const CACHE_NAME    = 'filaflow-v1.18.0';   // cache hors-ligne uniquement
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   '/js/components.js',
   '/js/label-editor.js',
   '/js/tabs/filaments.js',
+  '/js/tabs/purchases.js',
   '/js/tabs/inventory.js',
   '/js/tabs/spoolweights.js',
   '/js/tabs/settings.js',
