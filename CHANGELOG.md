@@ -1,5 +1,9 @@
 # Changelog — FilaFlow
 
+## 1.18.1 — novembre 2026 — Haut des cartes de bobine
+
+- Corrigé : en vue grille, matière et diamètre étaient tronqués (« PLA · Ø1.… ») depuis l'ajout du bouton panier ; ils s'affichent maintenant sur deux lignes
+
 ## 1.18.0 — novembre 2026 — Liste d'achats
 
 - Nouvelle page **Achats** (menu, avec compteur des lignes à acheter ; touche « a »)

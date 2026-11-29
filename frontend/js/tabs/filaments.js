@@ -513,7 +513,9 @@ function spoolCardHtml(f) {
   const dash  = (p / 100 * C).toFixed(1) + ' ' + C.toFixed(1);
   const color = f.color_hex || '#888888';
   const len   = calcLength(rem, f.diameter, f.material);
-  const code  = escHtml(f.material) + ' · Ø' + (parseFloat(f.diameter) || 1.75);
+  // Matière et diamètre sur deux lignes : tient à côté du N° et du panier sur les cartes étroites
+  const mat   = escHtml(f.material);
+  const dia   = 'Ø' + (parseFloat(f.diameter) || 1.75);
   // N° de bobine : badge dédié, jamais tronqué (même sur partielle / stock bas)
   const num   = f.spool_number
     ? '<span class="spool-num" title="N° de bobine : ' + escHtml(f.spool_number) + '">N° ' + escHtml(f.spool_number) + '</span>'
@@ -551,7 +553,7 @@ function spoolCardHtml(f) {
       (inFamily ? ' data-family="' + famId + '" style="--fam:' + escHtml(famColor) + '"' : '') +
       ' tabindex="0" role="button" aria-label="Ouvrir la fiche ' + escHtml(f.name) + '"' +
       ' onclick="openFilamentForm(' + f.id + ')" onkeydown="if(event.key===\'Enter\')openFilamentForm(' + f.id + ')">' +
-    '<div class="spool-top">' + num + '<span class="spool-top-end" onkeydown="if(event.key===\'Enter\')event.stopPropagation()"><span class="spool-code">' + code + '</span>' + purchaseButtonHtml(f) + '</span></div>' +
+    '<div class="spool-top">' + num + '<span class="spool-top-end" onkeydown="if(event.key===\'Enter\')event.stopPropagation()"><span class="spool-code" title="' + mat + ' · ' + dia + '"><span>' + mat + '</span><span>' + dia + '</span></span>' + purchaseButtonHtml(f) + '</span></div>' +
     (tags ? '<div class="spool-tags">' + tags + '</div>' : '') +
     '<div class="spool-mid">' +
       '<svg class="spool-ring" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">' +

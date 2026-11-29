@@ -334,7 +334,8 @@ input[type=checkbox], input[type=radio] { min-height: 0; width: auto; accent-col
 .spool-code { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--text3); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spool-num { flex-shrink: 0; font-family: var(--font-mono); font-size: 15px; font-weight: 600; letter-spacing: 0.04em; line-height: 1; color: var(--text); background: var(--bg3, var(--bg)); border: 1px solid var(--border2); border-radius: 3px; padding: 4px 8px; white-space: nowrap; }
 .spool-num.empty { font-weight: 400; color: var(--text3); }
-.spool-code { flex: 1; min-width: 0; text-align: right; }
+.spool-code { flex: 1; min-width: 0; text-align: right; line-height: 14px; }
+.spool-code > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .spool-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .tag-link { appearance: none; background: transparent; cursor: pointer; }
 .tag-link:hover, .tag-link:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
