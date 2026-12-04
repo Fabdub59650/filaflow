@@ -967,17 +967,26 @@ async function initSpoolNumberField(id) {
   checkSpoolNumber();
 }
 
+// N° déjà attribué à une autre bobine, ou à une bobine supprimée (un N° n'est jamais réattribué) : l'entrée du registre, sinon null
+function spoolNumberClash() {
+  const el = document.getElementById('ff-spool-num');
+  const v = el ? el.value.trim().toLowerCase() : '';
+  if (!v || !window._spoolNums) return null;
+  return window._spoolNums.used.find(function(u) { return (u.deleted || u.id !== window._ffEditId) && u.spool_number.toLowerCase() === v; }) || null;
+}
+
 function checkSpoolNumber() {
   const el = document.getElementById('ff-spool-num');
   const hint = document.getElementById('ff-spool-num-hint');
   if (!el || !hint) return;
-  const v = el.value.trim().toLowerCase();
-  const clash = v && window._spoolNums
-    ? window._spoolNums.used.find(function(u) { return u.id !== window._ffEditId && u.spool_number.toLowerCase() === v; })
-    : null;
+  const clash = spoolNumberClash();
   hint.style.color = clash ? 'var(--danger)' : '';
   hint.textContent = clash
-    ? 'Ce N° est déjà utilisé par « ' + clash.name + ' »' + (clash.archived ? ' (archivée)' : '') + '. Vous pouvez tout de même l\'enregistrer.'
+    ? (clash.deleted
+        ? 'Ce N° a déjà été attribué à une bobine supprimée : il ne peut pas être réutilisé.'
+        : clash.renumbered
+        ? 'Ce N° a déjà été attribué à « ' + clash.name + ' » (devenue N° ' + (clash.current || 'sans numéro') + ') : il ne peut pas être réutilisé.'
+        : 'Ce N° est déjà attribué à « ' + clash.name + ' »' + (clash.archived ? ' (archivée)' : '') + ' : choisissez-en un autre.')
     : (el.dataset.auto === '1' ? 'Prochain numéro, proposé automatiquement : modifiez-le si besoin.' : '');
 }
 
@@ -1060,6 +1069,7 @@ async function saveFilament(id) {
   const tagUid = document.getElementById('ff-nfc-uid')?.value;
   if (!id && tagUid) body.nfc_uid = tagUid;
   if (!body.name) return toast('Le nom est requis', 'error');
+  if (spoolNumberClash()) return toast('Ce N° de bobine est déjà pris : choisissez-en un autre', 'error');
   const tot = parseFloat(body.weight_total) || 0;
   const rem = parseFloat(body.weight_remaining) || 0;
   if (rem > tot) return toast('Le poids restant (' + rem + 'g) ne peut pas dépasser le poids total (' + tot + 'g)', 'error');

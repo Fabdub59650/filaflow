@@ -1,5 +1,11 @@
 # Changelog — FilaFlow
 
+## 1.19.1 — décembre 2026 — N° de bobine unique et jamais réattribué
+
+- Un **N° de bobine est unique** : FilaFlow refuse d'enregistrer un N° déjà porté par une autre bobine (archivées comprises), au lieu de simplement avertir
+- Un N° n'est **jamais réattribué**, même si la bobine est supprimée ou si son N° est modifié : nouveau registre `spool_numbers` (rempli au démarrage avec les N° existants, sauvegardé avec la base). La suggestion du prochain N° s'appuie sur ce registre, donc ne repasse jamais sur un numéro déjà utilisé
+- Une bobine peut retrouver un N° qu'elle a elle-même porté
+
 ## 1.19.0 — décembre 2026 — N° de bobine suggéré, « Reçu » crée la bobine
 
 - **Prochain N° de bobine proposé** à la création d'une bobine : le plus grand N° au format `B-nnn` (bobines archivées comprises) + 1, par exemple `B-103`. Il est modifiable ; le N° reste un texte libre

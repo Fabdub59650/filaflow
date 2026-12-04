@@ -209,3 +209,12 @@ CREATE TABLE IF NOT EXISTS `purchase_items` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ── v1.19.1 — N° de bobine unique, jamais réattribué ─────────
+CREATE TABLE IF NOT EXISTS `spool_numbers` (
+  `spool_number` varchar(50) NOT NULL,
+  `filament_id` int(11) DEFAULT NULL COMMENT 'Bobine qui porte (ou portait) ce N° ; NULL si la bobine a été supprimée',
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`spool_number`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='N° de bobine déjà attribués : uniques, jamais réattribués (même après suppression)';
+INSERT IGNORE INTO `spool_numbers` (spool_number, filament_id) SELECT TRIM(spool_number), MIN(id) FROM `filaments` WHERE spool_number IS NOT NULL AND TRIM(spool_number) <> '' GROUP BY TRIM(spool_number);

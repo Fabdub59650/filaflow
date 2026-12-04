@@ -32,13 +32,33 @@ router.get('/last-price', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// N° de bobine déjà attribués (archivées comprises) et prochain numéro « B-nnn » :
-// le plus grand n° au format B-nnn + 1. Texte libre par ailleurs : rien n'est imposé à la saisie.
+// N° de bobine : uniques et jamais réattribués. Le registre `spool_numbers` garde tous les numéros attribués,
+// y compris ceux de bobines supprimées. Le prochain numéro « B-nnn » = le plus grand attribué + 1.
 const SPOOL_PREFIX = 'B-', SPOOL_DIGITS = 3;
+const cleanNumber = v => { const s = String(v == null ? '' : v).trim(); return s ? s.slice(0, 50) : null; };
+
+// Message de refus si ce N° appartient déjà à une autre bobine (ou en a porté une, depuis supprimée), sinon null
+async function numberConflict(number, filamentId) {
+  if (!number) return null;
+  const own = filamentId ? Number(filamentId) : null;
+  const [[reg]] = await db.query(
+    `SELECT s.filament_id, f.name, f.spool_number AS current FROM spool_numbers s LEFT JOIN filaments f ON f.id = s.filament_id WHERE s.spool_number = ?`, [number]);
+  if (reg && !(own && reg.filament_id === own)) {
+    if (!reg.name) return `Le N° « ${number} » a déjà été attribué à une bobine supprimée : il ne peut pas être réutilisé`;
+    return String(reg.current || '').trim().toLowerCase() === number.toLowerCase()
+      ? `Le N° « ${number} » est déjà attribué à « ${reg.name} »`
+      : `Le N° « ${number} » a déjà été attribué à « ${reg.name} » (devenue N° ${reg.current || 'sans numéro'}) : il ne peut pas être réutilisé`;
+  }
+  const [[other]] = await db.query('SELECT name FROM filaments WHERE spool_number = ? AND id <> ? LIMIT 1', [number, own || 0]);
+  return other ? `Le N° « ${number} » est déjà attribué à « ${other.name} »` : null;
+}
+const claimNumber = (number, filamentId) =>
+  number ? db.query('INSERT IGNORE INTO spool_numbers (spool_number, filament_id) VALUES (?, ?)', [number, filamentId]) : null;
+
 router.get('/spool-numbers', async (req, res) => {
   try {
     const [rows] = await db.query(
-      "SELECT id, name, spool_number, archived FROM filaments WHERE spool_number IS NOT NULL AND TRIM(spool_number) <> ''");
+      `SELECT s.spool_number, s.filament_id, f.name, f.archived, f.spool_number AS current FROM spool_numbers s LEFT JOIN filaments f ON f.id = s.filament_id`);
     const re = new RegExp('^' + SPOOL_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)$', 'i');
     let max = 0;
     for (const r of rows) {
@@ -46,7 +66,9 @@ router.get('/spool-numbers', async (req, res) => {
       if (m) max = Math.max(max, parseInt(m[1], 10));
     }
     res.json({ next: SPOOL_PREFIX + String(max + 1).padStart(SPOOL_DIGITS, '0'),
-               used: rows.map(r => ({ id: r.id, name: r.name, spool_number: String(r.spool_number).trim(), archived: !!r.archived })) });
+               used: rows.map(r => ({ id: r.filament_id, name: r.name || null, spool_number: String(r.spool_number).trim(),
+                                      archived: !!r.archived, deleted: !r.name,
+                                      renumbered: !!r.name && String(r.current || '').trim().toLowerCase() !== String(r.spool_number).trim().toLowerCase(), current: r.current || null })) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -60,6 +82,9 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
+    const spoolNumber = cleanNumber(req.body.spool_number);
+    const clash = await numberConflict(spoolNumber, null);
+    if (clash) return res.status(409).json({ error: clash });
     const [result] = await db.query(
       `INSERT INTO filaments (name,brand,material,color_name,color_hex,diameter,
         temp_nozzle_min,temp_nozzle_max,temp_bed_min,temp_bed_max,
@@ -76,10 +101,11 @@ router.post('/', async (req, res) => {
        req.body.location, req.body.notes,
        req.body.finish_option||null, req.body.special_option||null,
        req.body.spool_weight||null, req.body.nfc_uid||null,
-       req.body.spool_number||null, req.body.elegoo_subtype||null,
+       spoolNumber, req.body.elegoo_subtype||null,
        req.body.parent_filament_id||null, req.body.spool_label||null,
        req.body.supplier||null, req.body.purchase_date||null]
     );
+    await claimNumber(spoolNumber, result.insertId);
     const [rows] = await db.query('SELECT * FROM filaments WHERE id=?', [result.insertId]);
     await logAction('filament', result.insertId, 'create', 'Filament créé : ' + rows[0].name);
     res.status(201).json(rows[0]);
@@ -100,7 +126,12 @@ router.put('/:id', async (req, res) => {
       [req.params.id]
     );
     const nfc_uid        = 'nfc_uid'        in req.body ? (req.body.nfc_uid        || null) : (current?.nfc_uid        || null);
-    const spool_number   = 'spool_number'   in req.body ? (req.body.spool_number   || null) : (current?.spool_number   || null);
+    const spool_number   = 'spool_number'   in req.body ? cleanNumber(req.body.spool_number) : (current?.spool_number   || null);
+    // Un N° modifié ne doit appartenir à aucune autre bobine, ni en avoir porté une supprimée ; un N° inchangé n'est pas revérifié
+    if (spool_number && spool_number.toLowerCase() !== String(current?.spool_number || '').trim().toLowerCase()) {
+      const clash = await numberConflict(spool_number, req.params.id);
+      if (clash) return res.status(409).json({ error: clash });
+    }
     const elegoo_subtype = 'elegoo_subtype' in req.body ? (req.body.elegoo_subtype || null) : (current?.elegoo_subtype || null);
 
     await db.query(
@@ -119,6 +150,7 @@ router.put('/:id', async (req, res) => {
        supplier||null, purchase_date||null,
        req.params.id]
     );
+    await claimNumber(spool_number, req.params.id);
     const [rows] = await db.query('SELECT * FROM filaments WHERE id=?', [req.params.id]);
     await logAction('filament', req.params.id, 'update', 'Filament modifié : ' + rows[0].name);
     res.json(rows[0]);
@@ -207,6 +239,7 @@ router.delete('/:id', async (req, res) => {
   try {
     const [[fdel]] = await db.query('SELECT name FROM filaments WHERE id=?', [req.params.id]);
     await db.query('DELETE FROM filaments WHERE id=?', [req.params.id]);
+    await db.query('UPDATE spool_numbers SET filament_id=NULL WHERE filament_id=?', [req.params.id]);   // le N° reste réservé
     await logAction('filament', req.params.id, 'delete', 'Filament supprimé : ' + (fdel?.name||'?'));
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
