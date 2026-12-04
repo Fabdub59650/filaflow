@@ -96,7 +96,7 @@ function purchaseRowHtml(p) {
   return '<li class="buy-row" data-id="' + p.id + '">' +
     '<span class="buy-dot' + (p.color_hex ? '' : ' empty') + '"' + (p.color_hex ? ' style="background:' + escHtml(p.color_hex) + '"' : '') + ' aria-hidden="true"></span>' +
     '<div class="buy-main">' +
-      '<div class="buy-name">' + escHtml(p.label) + '</div>' +
+      '<div class="buy-name">' + escHtml(p.label) + (p.origin === 'prepflow' ? ' <span class="buy-tag" title="Proposition issue des besoins de PrepFlow : à valider ou à retirer">Proposé par PrepFlow</span>' : '') + '</div>' +
       (purchaseDetails(p) ? '<div class="buy-sub">' + escHtml(purchaseDetails(p)) + '</div>' : '') +
       (buy ? '<div class="buy-sub">' + escHtml(buy) + '</div>' : '') +
       '<div class="buy-meta">' + escHtml(purchaseStockInfo(p)) +

@@ -5,6 +5,7 @@ const db = require('../db');
 const { logAction } = require('../history');
 
 const STATUSES = ['a_acheter', 'commande'];
+const ORIGINS = ['prepflow'];   // d'où vient une ligne ajoutée par une autre application (NULL = saisie dans FilaFlow)
 
 // « Le même filament » : mêmes marque, nom, matière, couleur, finition, propriété et diamètre.
 const norm = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
@@ -60,6 +61,7 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const body = req.body || {};
+    const origin = ORIGINS.includes(body.origin) ? body.origin : null;
     let item;
     if (body.filament_id) {
       const spools = await allSpools();
@@ -80,17 +82,28 @@ router.post('/', async (req, res) => {
         special_option: special(f.special_option) ? f.special_option : null,
         diameter: f.diameter, weight_total: main.weight_total || f.weight_total,
         supplier: main.supplier || f.supplier, price: main.price || f.price, qty: quantity(body.qty),
+        note: text(body.note, 255),
       };
     } else {
       item = {};
       for (const [k, clean] of Object.entries(FIELDS)) item[k] = clean(body[k]);
       if (!item.label) return res.status(400).json({ error: 'La désignation est obligatoire' });
+      // Proposition d'une autre application : une même référence (matière + couleur), ou à défaut la même désignation, n'est jamais proposée deux fois
+      if (origin && !body.force) {
+        const [rows] = await db.query("SELECT * FROM purchase_items ORDER BY status='a_acheter' DESC, id DESC");
+        const same = rows.find(r => item.material && item.color_name
+          ? norm(r.material) === norm(item.material) && norm(r.color_name) === norm(item.color_name)
+          : norm(r.label) === norm(item.label));
+        if (same) return res.json({ item: same, existed: true });
+      }
     }
+    item.origin = origin;
     const cols = Object.keys(item);
     const [r] = await db.query(
       `INSERT INTO purchase_items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
       cols.map(c => item[c] === undefined ? null : item[c]));
-    await logAction('achat', r.insertId, 'create', 'Ajouté à la liste d\'achats : ' + item.label);
+    await logAction('achat', r.insertId, 'create',
+      (origin === 'prepflow' ? 'Proposé par PrepFlow, ajouté à la liste d\'achats : ' : 'Ajouté à la liste d\'achats : ') + item.label);
     res.status(201).json({ item: await findItem(r.insertId), existed: false });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

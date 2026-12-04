@@ -545,6 +545,7 @@ button.tag-buy { color: var(--accent); border-color: var(--accent); }
 .buy-name { font-weight: 600; font-size: 14px; }
 .buy-sub { font-size: 13px; color: var(--text2); margin-top: 2px; }
 .buy-meta { font-size: 12px; color: var(--text3); margin-top: 4px; }
+.buy-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--text2); vertical-align: middle; white-space: nowrap; }
 .buy-note { font-size: 12px; color: var(--text2); margin-top: 4px; font-style: italic; }
 .buy-qty { display: flex; align-items: center; gap: 8px; }
 .buy-qty span { min-width: 22px; text-align: center; font-family: var(--font-mono); font-size: 15px; }

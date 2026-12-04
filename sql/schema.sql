@@ -210,6 +210,9 @@ CREATE TABLE IF NOT EXISTS `purchase_items` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ── v1.20.0 — Origine d'une ligne d'achat (proposition de PrepFlow) ─────────
+ALTER TABLE `purchase_items` ADD COLUMN IF NOT EXISTS `origin` varchar(20) DEFAULT NULL COMMENT 'prepflow = proposition issue des besoins de PrepFlow ; NULL = ajout à la main';
+
 -- ── v1.19.1 — N° de bobine unique, jamais réattribué ─────────
 CREATE TABLE IF NOT EXISTS `spool_numbers` (
   `spool_number` varchar(50) NOT NULL,

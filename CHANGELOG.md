@@ -1,5 +1,12 @@
 # Changelog — FilaFlow
 
+## 1.20.0 — décembre 2026 — Propositions d'achat de PrepFlow
+
+- **Lignes proposées par PrepFlow** : la page Besoins de PrepFlow (1.53.0) peut ajouter à la liste d'achats les filaments qui manquent. Ces lignes portent l'étiquette **Proposé par PrepFlow** et un motif en note (projets concernés, date, manque en grammes). Ce sont des propositions, pas des achats fermes : vous les passez en « Commandé » ou vous les retirez.
+- **Jamais de doublon** : si le même filament, ou la même référence (matière et couleur), est déjà dans la liste, à acheter ou commandé, rien n'est ajouté.
+- PrepFlow **ne modifie ni ne supprime jamais** une ligne : si le besoin disparaît, la ligne reste jusqu'à ce que vous la retiriez.
+- Base de données : une colonne `origin` ajoutée à `purchase_items` (ajoutée automatiquement par `patch.sh`, sans perte).
+
 ## 1.19.1 — décembre 2026 — N° de bobine unique et jamais réattribué
 
 - Un **N° de bobine est unique** : FilaFlow refuse d'enregistrer un N° déjà porté par une autre bobine (archivées comprises), au lieu de simplement avertir
