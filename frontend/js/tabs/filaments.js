@@ -244,6 +244,7 @@ function calcLength(weightG, diameterMm, material) {
   return meters >= 1000 ? (meters / 1000).toFixed(2) + ' km' : Math.round(meters) + ' m';
 }
 
+const MATERIAL_OPTIONS = ['PLA','PETG','ABS','ASA','TPU','Nylon','PC','HIPS','PVA','CPE','BVOH','EVA','PP','PPA','PPS','autre'];
 const FINISH_OPTIONS  = ['Standard','Brillant','Mat','Soie','Marbre','Bois','Pailleté','Transparent','Opaque','Autre'];
 const SPECIAL_OPTIONS = ['—','Renforcé fibre carbone','Renforcé fibre verre','Flexible','Conducteur','Ignifugé','Alimentaire','UV résistant','Autre'];
 
@@ -780,6 +781,10 @@ function openFilamentForm(id = null, defaultParentId = null, sourceData = null) 
   const f = sourceData || (id ? allFilaments.find(x => x.id === id) : {});
   const isDuplicate = !!sourceData;
   window._ffIsNew = !id;          // le préremplissage du prix ne vaut que pour une nouvelle bobine
+  window._ffEditId = id;
+  // Fiche ouverte depuis « Reçu » (page Achats) : la suite est exécutée à l'enregistrement ; toute autre ouverture l'annule
+  window._ffReceive = window._ffReceiveNext || null;
+  window._ffReceiveNext = null;
   _priceSuggestion = null;
   const parentId = f.parent_filament_id || defaultParentId || null;
 
@@ -818,7 +823,8 @@ function openFilamentForm(id = null, defaultParentId = null, sourceData = null) 
       <div><label class="form-label">Marque</label><input id="ff-brand" value="${escHtml(f.brand||'')}" list="ff-brand-list" autocomplete="off" oninput="checkNameSpelling('brand')">
         <datalist id="ff-brand-list">${knownValues('brand').map(v => '<option value="' + escHtml(v) + '"></option>').join('')}</datalist>
         <div id="ff-brand-hint" class="field-hint"></div></div>
-      <div><label class="form-label">N° de bobine</label><input id="ff-spool-num" value="${f.spool_number||''}" placeholder="ex: SN-001"></div>
+      <div><label class="form-label">N° de bobine</label><input id="ff-spool-num" value="${escHtml(f.spool_number||'')}" placeholder="ex: B-001" oninput="this.dataset.auto='';checkSpoolNumber()" autocomplete="off">
+        <div id="ff-spool-num-hint" class="field-hint"></div></div>
     </div>
 
     <!-- Section 2 : Matière & couleur -->
@@ -826,7 +832,7 @@ function openFilamentForm(id = null, defaultParentId = null, sourceData = null) 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:14px">
       <div><label class="form-label">Matière</label>
         <select id="ff-mat" onchange="refreshElegooSubtypes();suggestPrice()">
-          ${['PLA','PETG','ABS','ASA','TPU','Nylon','PC','HIPS','PVA','CPE','BVOH','EVA','PP','PPA','PPS','autre'].map(m =>
+          ${MATERIAL_OPTIONS.map(m =>
             `<option ${(f.material||'PLA')==m?'selected':''}>${m}</option>`).join('')}
         </select>
       </div>
@@ -939,11 +945,40 @@ function openFilamentForm(id = null, defaultParentId = null, sourceData = null) 
     </div>`, id ? 'Modifier filament' : (isDuplicate ? 'Nouveau filament (copie de ' + (f.name||'') + ')' : (defaultParentId ? 'Ajouter une bobine partielle' : 'Ajouter un filament')), { wide: true });
   checkNameSpelling('brand');
   checkNameSpelling('color_name');
+  initSpoolNumberField(id);
   if (f._nfcUid) {
     const t = document.querySelector('#modal .modal-title');
     if (t) t.textContent = 'Nouvelle bobine depuis la puce';
   }
   refreshElegooSubtypes();
+}
+
+// ── N° de bobine : prochain numéro suggéré (B-nnn) et alerte de doublon ──
+async function initSpoolNumberField(id) {
+  const el = document.getElementById('ff-spool-num');
+  if (!el) return;
+  try { window._spoolNums = await API.get('/filaments/spool-numbers'); }
+  catch (_) { window._spoolNums = null; return; }
+  // Nouvelle bobine : numéro suivant proposé, modifiable ; une saisie déjà faite n'est jamais écrasée
+  if (!id && !el.value.trim() && window._spoolNums.next) {
+    el.value = window._spoolNums.next;
+    el.dataset.auto = '1';
+  }
+  checkSpoolNumber();
+}
+
+function checkSpoolNumber() {
+  const el = document.getElementById('ff-spool-num');
+  const hint = document.getElementById('ff-spool-num-hint');
+  if (!el || !hint) return;
+  const v = el.value.trim().toLowerCase();
+  const clash = v && window._spoolNums
+    ? window._spoolNums.used.find(function(u) { return u.id !== window._ffEditId && u.spool_number.toLowerCase() === v; })
+    : null;
+  hint.style.color = clash ? 'var(--danger)' : '';
+  hint.textContent = clash
+    ? 'Ce N° est déjà utilisé par « ' + clash.name + ' »' + (clash.archived ? ' (archivée)' : '') + '. Vous pouvez tout de même l\'enregistrer.'
+    : (el.dataset.auto === '1' ? 'Prochain numéro, proposé automatiquement : modifiez-le si besoin.' : '');
 }
 
 // ── Sous-types ELEGOO dépendant de la matière (source : backend/elegoo.js) ──
@@ -1029,11 +1064,15 @@ async function saveFilament(id) {
   const rem = parseFloat(body.weight_remaining) || 0;
   if (rem > tot) return toast('Le poids restant (' + rem + 'g) ne peut pas dépasser le poids total (' + tot + 'g)', 'error');
   try {
+    let created = null;
     if (id) await API.put('/filaments/'+id, body);
-    else    await API.post('/filaments', body);
+    else    created = await API.post('/filaments', body);
     closeModal();
     toast(id ? 'Filament mis à jour' : (tagUid ? 'Bobine ajoutée et liée à la puce' : 'Filament ajouté'), 'success');
-    renderFilaments();
+    const receive = !id ? window._ffReceive : null;
+    window._ffReceive = null;
+    if (receive && created) await receive.done(created);   // suite de « Reçu » (page Achats)
+    else renderFilaments();
   } catch (e) { toast(e.message, 'error'); }
 }
 

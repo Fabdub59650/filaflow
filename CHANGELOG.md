@@ -1,5 +1,13 @@
 # Changelog — FilaFlow
 
+## 1.19.0 — décembre 2026 — N° de bobine suggéré, « Reçu » crée la bobine
+
+- **Prochain N° de bobine proposé** à la création d'une bobine : le plus grand N° au format `B-nnn` (bobines archivées comprises) + 1, par exemple `B-103`. Il est modifiable ; le N° reste un texte libre
+- **Alerte de doublon** sous le champ N° de bobine si le numéro est déjà utilisé (non bloquante)
+- **Reçu** (page Achats) ouvre la fiche de la nouvelle bobine déjà remplie : marque, nom, matière, finition, propriété, couleur, diamètre, format, fournisseur, prix, date du jour, et, si la bobine d'origine existe encore, températures, tare et sous-type ELEGOO. La ligne n'est retirée qu'une fois la bobine créée ; si on annule, elle reste « Commandé ». Quantité supérieure à 1 : une fiche après l'autre
+- L'adresse `/#purchases` ouvre directement la page Achats (lien depuis l'Accueil de PrepFlow)
+- Nouvelle route `GET /api/filaments/spool-numbers`
+
 ## 1.18.1 — novembre 2026 — Haut des cartes de bobine
 
 - Corrigé : en vue grille, matière et diamètre étaient tronqués (« PLA · Ø1.… ») depuis l'ajout du bouton panier ; ils s'affichent maintenant sur deux lignes

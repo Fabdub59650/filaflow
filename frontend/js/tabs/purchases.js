@@ -166,13 +166,62 @@ function setPurchaseStatus(id, status) {
   purchaseAction(function() { return API.put('/purchases/' + id, { status: status }); });
 }
 
+// « Reçu » : ouvre la fiche de la nouvelle bobine, déjà remplie. La ligne n'est retirée qu'une fois la bobine créée
+// (une bobine à la fois si la quantité est supérieure à 1) ; si on annule la fiche, la ligne reste « Commandé ».
 function receivePurchase(id) {
   const p = _purchases.find(function(x) { return x.id === id; });
-  if (!p || !confirm('Marquer « ' + p.label + ' » comme reçu ?\nLa ligne sera retirée de la liste.')) return;
-  purchaseAction(async function() {
-    await API.del('/purchases/' + id + '?reason=received');
-    toast('Reçu : pensez à créer la nouvelle bobine dans Filaments', 'success');
-  });
+  if (!p) return;
+  const msg = '« ' + p.label + ' » est arrivé ?\n\nLa fiche de la nouvelle bobine va s\'ouvrir, déjà remplie' +
+    (p.qty > 1 ? ' (' + p.qty + ' bobines : une fiche après l\'autre)' : '') +
+    '.\nLa ligne sera retirée de la liste une fois la bobine créée.';
+  if (confirm(msg)) openReceiveForm(id, 1, p.qty);
+}
+
+// Valeur de la liste proposée par le formulaire, sans tenir compte de la casse (sinon laissée telle quelle)
+function receiveMatch(list, value, fallback) {
+  const v = String(value == null ? '' : value).trim().toLowerCase();
+  const hit = v && list.find(function(o) { return o.toLowerCase() === v; });
+  return hit || fallback;
+}
+
+async function openReceiveForm(id, rank, total) {
+  const p = _purchases.find(function(x) { return x.id === id; });
+  if (!p) return;
+  let source = null;   // bobine d'origine, si elle existe encore : températures, tare, sous-type ELEGOO
+  if (p.filament_id) { try { source = await API.get('/filaments/' + p.filament_id); } catch (_) {} }
+  try { allFilaments = await API.get('/filaments'); window._allFilaments = allFilaments; } catch (_) {}
+  const w = parseFloat(p.weight_total) || 1000;
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const src = {
+    name: p.label, brand: p.brand || '', color_name: p.color_name || '', color_hex: p.color_hex || '#cccccc',
+    material: receiveMatch(MATERIAL_OPTIONS, p.material, p.material ? 'autre' : 'PLA'),
+    finish_option: receiveMatch(FINISH_OPTIONS, p.finish_option, null),
+    special_option: receiveMatch(SPECIAL_OPTIONS, p.special_option, null),
+    diameter: parseFloat(p.diameter) || 1.75, weight_total: w, weight_remaining: w,
+    price: p.price || '', supplier: p.supplier || '', purchase_date: today,
+  };
+  if (source) {
+    ['temp_nozzle_min', 'temp_nozzle_max', 'temp_bed_min', 'temp_bed_max', 'spool_weight', 'elegoo_subtype']
+      .forEach(function(k) { if (source[k] != null) src[k] = source[k]; });
+  }
+  window._ffReceiveNext = {
+    done: async function() {
+      const cur = _purchases.find(function(x) { return x.id === id; });
+      try {
+        if (cur && cur.qty > 1) await API.put('/purchases/' + id, { qty: cur.qty - 1 });
+        else await API.del('/purchases/' + id + '?reason=received');
+      } catch (e) { toast(e.message, 'error'); }
+      await loadPurchases();
+      if (currentTab === 'purchases') renderPurchaseList();
+      if (cur && cur.qty > 1) {
+        toast('Bobine ' + rank + ' sur ' + total + ' créée : place à la suivante', 'success');
+        openReceiveForm(id, rank + 1, total);
+      }
+    },
+  };
+  openFilamentForm(null, null, src);
+  const t = document.querySelector('#modal .modal-title');
+  if (t) t.textContent = 'Bobine reçue' + (total > 1 ? ' (' + rank + ' sur ' + total + ')' : '') + ' : ' + p.label;
 }
 
 function removePurchase(id) {

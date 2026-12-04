@@ -131,7 +131,7 @@ window._stockAlertEnabled      = false;
 
   // Démarrer sur les filaments, ou sur la fiche ciblée par le hash (#filament/5)
   const hash = window.location.hash;
-  switchTab('filaments');
+  switchTab(hash === '#purchases' ? 'purchases' : 'filaments');   // #purchases : lien depuis l'Accueil de PrepFlow
   if (hash && hash.startsWith('#filament/')) {
     const filamentId = parseInt(hash.replace('#filament/', ''));
     if (filamentId) {

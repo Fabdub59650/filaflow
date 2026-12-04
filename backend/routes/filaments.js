@@ -32,6 +32,24 @@ router.get('/last-price', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// N° de bobine déjà attribués (archivées comprises) et prochain numéro « B-nnn » :
+// le plus grand n° au format B-nnn + 1. Texte libre par ailleurs : rien n'est imposé à la saisie.
+const SPOOL_PREFIX = 'B-', SPOOL_DIGITS = 3;
+router.get('/spool-numbers', async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT id, name, spool_number, archived FROM filaments WHERE spool_number IS NOT NULL AND TRIM(spool_number) <> ''");
+    const re = new RegExp('^' + SPOOL_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)$', 'i');
+    let max = 0;
+    for (const r of rows) {
+      const m = re.exec(String(r.spool_number).trim());
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    }
+    res.json({ next: SPOOL_PREFIX + String(max + 1).padStart(SPOOL_DIGITS, '0'),
+               used: rows.map(r => ({ id: r.id, name: r.name, spool_number: String(r.spool_number).trim(), archived: !!r.archived })) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM filaments WHERE id=?', [req.params.id]);
